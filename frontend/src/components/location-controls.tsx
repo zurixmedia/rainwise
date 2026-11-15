@@ -160,8 +160,15 @@ export default function LocationControls({
               onChange={(event) => handleLocationChange(event.target.value)}
               disabled={locationsLoading || locations.length === 0}
             >
+              <option value="" disabled>
+                {locationsLoading
+                  ? "Loading available locations…"
+                  : locations.length === 0
+                    ? "No saved locations available"
+                    : "Choose an available location"}
+              </option>
               {locations.length === 0 ? (
-                <option value="">No saved locations available</option>
+                null
               ) : (
                 locations.map((location) => (
                   <option

@@ -5,6 +5,7 @@ import {
   Activity,
   AlertCircle,
   CloudSun,
+  CloudRain,
   Droplets,
   RefreshCw,
   ShieldCheck,
@@ -186,10 +187,11 @@ export default function Dashboard() {
     ? formatWeatherTime(conditions.weather.time)
     : null;
   const anyDataError = conditions.weatherError || conditions.predictionError;
-  const serviceIsHealthy = health?.status.toLowerCase() === "healthy";
+  const serviceIsHealthy =
+    health?.status.toLowerCase() === "healthy" && health.model_loaded;
 
   return (
-    <div className="app-shell" id="overview">
+    <div className="app-shell min-h-screen" id="overview">
       <Sidebar />
       <main className="main-content">
         <header className="topbar">
