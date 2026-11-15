@@ -421,9 +421,22 @@ a {
   flex: 0 0 auto;
 }
 
+.service-error-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
 .service-error-banner strong {
   color: #ead7b7;
   font-weight: 650;
+}
+
+.service-error-copy span {
+  color: #d7bd94;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .banner-retry {
@@ -1203,6 +1216,10 @@ a {
   display: none;
 }
 
+.mobile-nav {
+  display: none;
+}
+
 @media (min-width: 1500px) {
   .dashboard-content {
     padding-top: 52px;
@@ -1266,6 +1283,39 @@ a {
     font-size: 15px;
   }
 
+  .mobile-nav {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 9px 24px;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+
+  .mobile-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-nav-link {
+    display: inline-flex;
+    min-height: 32px;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 0 11px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: #91a7a8;
+    font-size: 10px;
+    transition: background 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+
+  .mobile-nav-link:hover,
+  .mobile-nav-link:focus-visible {
+    border-color: rgba(94, 214, 196, 0.17);
+    background: rgba(94, 214, 196, 0.08);
+    color: #c9f1e9;
+  }
+
   .breadcrumb {
     display: none;
   }
@@ -1283,6 +1333,10 @@ a {
   .topbar {
     min-height: 57px;
     padding: 0 17px;
+  }
+
+  .mobile-nav {
+    padding: 8px 16px;
   }
 
   .timezone-label {

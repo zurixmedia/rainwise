@@ -117,6 +117,11 @@ async function requestJson<T>(
           : typeof payload === "string" && payload
             ? payload
             : "Please try again in a moment.";
+      if (response.status === 502 && /\b429\b|too many requests/i.test(detail)) {
+        throw new Error(
+          "The upstream weather provider is rate-limiting requests (HTTP 429). Please try again shortly.",
+        );
+      }
       throw new Error(`Weather service error (${response.status}): ${detail}`);
     }
 

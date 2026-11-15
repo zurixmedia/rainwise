@@ -228,6 +228,18 @@ export default function Dashboard() {
           </div>
         </header>
 
+        <nav className="mobile-nav" aria-label="Main navigation">
+          <a className="mobile-nav-link" href="#overview">
+            Overview
+          </a>
+          <a className="mobile-nav-link" href="#local-weather">
+            Local conditions
+          </a>
+          <a className="mobile-nav-link" href="#preparedness">
+            Preparedness
+          </a>
+        </nav>
+
         <div className="dashboard-content">
           <section className="page-heading">
             <div>
@@ -263,16 +275,14 @@ export default function Dashboard() {
           {anyDataError && (
             <div className="service-error-banner" role="status">
               <AlertCircle size={17} aria-hidden="true" />
-              <div>
+              <div className="service-error-copy">
                 <strong>Some live data is unavailable.</strong>
-                <span>
-                  {conditions.weatherError
-                    ? " Current conditions could not be loaded."
-                    : ""}
-                  {conditions.predictionError
-                    ? " The rainfall estimate could not be loaded."
-                    : ""}
-                </span>
+                {conditions.weatherError && (
+                  <span>Current conditions: {conditions.weatherError}</span>
+                )}
+                {conditions.predictionError && (
+                  <span>Rainfall estimate: {conditions.predictionError}</span>
+                )}
               </div>
               <button
                 className="text-button banner-retry"
@@ -286,7 +296,6 @@ export default function Dashboard() {
 
           <section
             className="weather-hero"
-            id="local-weather"
             aria-labelledby="weather-heading"
           >
             <div className="hero-glow" aria-hidden="true" />
@@ -342,7 +351,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          <div className="section-heading-row">
+          <div className="section-heading-row" id="local-weather">
             <div>
               <span className="eyebrow">OBSERVED CONDITIONS</span>
               <h2>Right now</h2>
