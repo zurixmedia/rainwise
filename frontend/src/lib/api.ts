@@ -83,12 +83,14 @@ async function requestJson<T>(
 
   try {
     let response: Response;
+    let body: string;
     try {
       response = await fetch(`${API_BASE_URL}${path}`, {
         signal: controller.signal,
         cache: "no-store",
         headers: { Accept: "application/json" },
       });
+      body = await response.text();
     } catch (error) {
       if (signal?.aborted) throw error;
       if (timedOut) {
@@ -101,7 +103,6 @@ async function requestJson<T>(
       );
     }
 
-    const body = await response.text();
     let payload: unknown;
     try {
       payload = body ? JSON.parse(body) : null;
