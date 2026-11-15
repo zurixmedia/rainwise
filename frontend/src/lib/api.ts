@@ -35,6 +35,79 @@ export interface PredictionResponse {
   status: string;
 }
 
+export interface HourlyForecast {
+  time: string;
+  precipitation_mm: number | null;
+  precipitation_probability_percent: number | null;
+  temperature_c: number | null;
+  humidity_percent: number | null;
+  wind_speed_kmh: number | null;
+  cloud_cover_percent: number | null;
+}
+
+export interface RainfallAlert {
+  id: string;
+  type: string;
+  severity: string;
+  affected_area: {
+    label: string;
+    latitude: number;
+    longitude: number;
+  };
+  expected_time_window: {
+    start: string;
+    end: string;
+  } | null;
+  evidence: {
+    forecast_rainfall_6h_mm: number;
+    maximum_precipitation_probability_percent: number | null;
+  };
+  source: string;
+  source_url: string;
+  issued_at: string;
+  recommended_action: string;
+  basis: string;
+  status: string;
+}
+
+export interface ExposureContext {
+  status: string;
+  classification: string | null;
+  selected_coordinates: {
+    latitude: number;
+    longitude: number;
+  };
+  geography: string;
+  assessment_period: string;
+  source: string;
+  source_url: string;
+  annual_outlook_url: string;
+  message: string;
+  historical_context: string;
+}
+
+export interface DashboardResponse {
+  location: {
+    latitude: number;
+    longitude: number;
+  };
+  current_weather: WeatherResponse | null;
+  hourly_forecast: HourlyForecast[];
+  rainfall_estimate: PredictionResponse | null;
+  freshness: {
+    status: "fresh" | "stale" | "unavailable";
+    fetched_at: string | null;
+    provider: string;
+  };
+  exposure: ExposureContext;
+  alerts: RainfallAlert[];
+  alert_status: string;
+  errors: {
+    weather?: string;
+    prediction?: string;
+  };
+}
+
 export interface HealthResponse {
   status: string;
   model_loaded: boolean;
@@ -60,6 +133,10 @@ function requireNumber(value: unknown, field: string): number {
     throw new Error(`The API returned an invalid ${field} value.`);
   }
   return value;
+}
+
+function nullableNumber(value: unknown, field: string): number | null {
+  return value === null ? null : requireNumber(value, field);
 }
 
 async function requestJson<T>(
@@ -222,6 +299,199 @@ function parseHealth(value: unknown): HealthResponse {
   return { status: value.status, model_loaded: value.model_loaded };
 }
 
+function parseHourlyForecast(value: unknown): HourlyForecast {
+  if (!isRecord(value)) {
+    throw new Error("The API returned an invalid hourly forecast entry.");
+  }
+  return {
+    time: requireString(value.time, "forecast time"),
+    precipitation_mm: nullableNumber(value.precipitation_mm, "forecast rainfall"),
+    precipitation_probability_percent: nullableNumber(
+      value.precipitation_probability_percent,
+      "rainfall probability",
+    ),
+    temperature_c: nullableNumber(value.temperature_c, "forecast temperature"),
+    humidity_percent: nullableNumber(value.humidity_percent, "forecast humidity"),
+    wind_speed_kmh: nullableNumber(value.wind_speed_kmh, "forecast wind speed"),
+    cloud_cover_percent: nullableNumber(
+      value.cloud_cover_percent,
+      "forecast cloud cover",
+    ),
+  };
+}
+
+function parseRainfallAlert(value: unknown): RainfallAlert {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.affected_area) ||
+    !isRecord(value.evidence)
+  ) {
+    throw new Error("The API returned an invalid rainfall alert.");
+  }
+  const expected = value.expected_time_window;
+  let expectedTimeWindow: RainfallAlert["expected_time_window"] = null;
+  if (expected !== null) {
+    if (!isRecord(expected)) {
+      throw new Error("The API returned an invalid alert time window.");
+    }
+    expectedTimeWindow = {
+      start: requireString(expected.start, "alert window start"),
+      end: requireString(expected.end, "alert window end"),
+    };
+  }
+  return {
+    id: requireString(value.id, "alert id"),
+    type: requireString(value.type, "alert type"),
+    severity: requireString(value.severity, "alert severity"),
+    affected_area: {
+      label: requireString(value.affected_area.label, "alert area"),
+      latitude: requireNumber(value.affected_area.latitude, "alert latitude"),
+      longitude: requireNumber(value.affected_area.longitude, "alert longitude"),
+    },
+    expected_time_window: expectedTimeWindow,
+    evidence: {
+      forecast_rainfall_6h_mm: requireNumber(
+        value.evidence.forecast_rainfall_6h_mm,
+        "alert rainfall evidence",
+      ),
+      maximum_precipitation_probability_percent: nullableNumber(
+        value.evidence.maximum_precipitation_probability_percent,
+        "alert rainfall probability",
+      ),
+    },
+    source: requireString(value.source, "alert source"),
+    source_url: requireString(value.source_url, "alert source URL"),
+    issued_at: requireString(value.issued_at, "alert issue time"),
+    recommended_action: requireString(
+      value.recommended_action,
+      "recommended action",
+    ),
+    basis: requireString(value.basis, "alert basis"),
+    status: requireString(value.status, "alert status"),
+  };
+}
+
+function parseExposureContext(value: unknown): ExposureContext {
+  if (!isRecord(value) || !isRecord(value.selected_coordinates)) {
+    throw new Error("The API returned an invalid exposure context.");
+  }
+  const classification =
+    value.classification === null
+      ? null
+      : requireString(value.classification, "exposure classification");
+  return {
+    status: requireString(value.status, "exposure status"),
+    classification,
+    selected_coordinates: {
+      latitude: requireNumber(
+        value.selected_coordinates.latitude,
+        "exposure latitude",
+      ),
+      longitude: requireNumber(
+        value.selected_coordinates.longitude,
+        "exposure longitude",
+      ),
+    },
+    geography: requireString(value.geography, "exposure geography"),
+    assessment_period: requireString(
+      value.assessment_period,
+      "exposure assessment period",
+    ),
+    source: requireString(value.source, "exposure source"),
+    source_url: requireString(value.source_url, "exposure source URL"),
+    annual_outlook_url: requireString(
+      value.annual_outlook_url,
+      "annual outlook URL",
+    ),
+    message: requireString(value.message, "exposure message"),
+    historical_context: requireString(
+      value.historical_context,
+      "historical exposure context",
+    ),
+  };
+}
+
+function parseDashboard(value: unknown): DashboardResponse {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.location) ||
+    !isRecord(value.freshness) ||
+    !isRecord(value.errors) ||
+    !Array.isArray(value.hourly_forecast) ||
+    !Array.isArray(value.alerts)
+  ) {
+    throw new Error("The API returned an invalid dashboard response.");
+  }
+  const freshnessStatus = requireString(
+    value.freshness.status,
+    "data freshness status",
+  );
+  if (
+    freshnessStatus !== "fresh" &&
+    freshnessStatus !== "stale" &&
+    freshnessStatus !== "unavailable"
+  ) {
+    throw new Error("The API returned an unknown data freshness status.");
+  }
+  const currentWeather =
+    value.current_weather === null
+      ? null
+      : parseWeather(value.current_weather);
+  const rainfallEstimate =
+    value.rainfall_estimate === null
+      ? null
+      : parsePrediction(value.rainfall_estimate);
+  const fetchedAt =
+    value.freshness.fetched_at === null
+      ? null
+      : requireString(value.freshness.fetched_at, "data fetched time");
+  const errors: DashboardResponse["errors"] = {};
+  if (value.errors.weather !== undefined) {
+    errors.weather = requireString(value.errors.weather, "weather error");
+  }
+  if (value.errors.prediction !== undefined) {
+    errors.prediction = requireString(
+      value.errors.prediction,
+      "prediction error",
+    );
+  }
+  return {
+    location: {
+      latitude: requireNumber(value.location.latitude, "dashboard latitude"),
+      longitude: requireNumber(value.location.longitude, "dashboard longitude"),
+    },
+    current_weather: currentWeather,
+    hourly_forecast: value.hourly_forecast.map(parseHourlyForecast),
+    rainfall_estimate: rainfallEstimate,
+    freshness: {
+      status: freshnessStatus,
+      fetched_at: fetchedAt,
+      provider: requireString(value.freshness.provider, "weather provider"),
+    },
+    exposure: parseExposureContext(value.exposure),
+    alerts: value.alerts.map(parseRainfallAlert),
+    alert_status: requireString(value.alert_status, "alert status"),
+    errors,
+  };
+}
+
+function coordinateParams(latitude: number, longitude: number): URLSearchParams {
+  if (
+    !Number.isFinite(latitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    !Number.isFinite(longitude) ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    throw new Error("Enter valid coordinates before requesting weather data.");
+  }
+  return new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+  });
+}
+
 export function getLocations(signal?: AbortSignal): Promise<Location[]> {
   return requestJson("/api/locations", parseLocations, signal);
 }
@@ -231,10 +501,7 @@ export function getWeather(
   longitude: number,
   signal?: AbortSignal,
 ): Promise<WeatherResponse> {
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-  });
+  const params = coordinateParams(latitude, longitude);
   return requestJson(`/api/weather?${params}`, parseWeather, signal);
 }
 
@@ -243,11 +510,17 @@ export function getPrediction(
   longitude: number,
   signal?: AbortSignal,
 ): Promise<PredictionResponse> {
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-  });
+  const params = coordinateParams(latitude, longitude);
   return requestJson(`/api/predictions?${params}`, parsePrediction, signal);
+}
+
+export function getDashboard(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal,
+): Promise<DashboardResponse> {
+  const params = coordinateParams(latitude, longitude);
+  return requestJson(`/api/dashboard?${params}`, parseDashboard, signal);
 }
 
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
