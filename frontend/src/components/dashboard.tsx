@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Activity,
   AlertCircle,
@@ -39,6 +45,7 @@ const DEFAULT_LOCATION: Location = {
   latitude: 6.335,
   longitude: 5.6037,
 };
+const MANUAL_REFRESH_COOLDOWN_MS = 10_000;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error
@@ -60,21 +67,29 @@ export default function Dashboard() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [retryCount, setRetryCount] = useState(0);
   const [demoMode, setDemoMode] = useState(false);
+  const [refreshCooldownUntil, setRefreshCooldownUntil] = useState(0);
+  const [refreshRemainingSeconds, setRefreshRemainingSeconds] = useState(0);
+  const refreshCooldownUntilRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    getLocations(controller.signal)
-      .then(setLocations)
-      .catch((error: unknown) => {
-        if (!isAbortError(error)) {
-          setLocations([]);
-          setLocationsError(errorMessage(error));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLocationsLoading(false);
-      });
-    return () => controller.abort();
+    const requestTimer = window.setTimeout(() => {
+      getLocations(controller.signal)
+        .then(setLocations)
+        .catch((error: unknown) => {
+          if (!isAbortError(error)) {
+            setLocations([]);
+            setLocationsError(errorMessage(error));
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLocationsLoading(false);
+        });
+    }, 0);
+    return () => {
+      window.clearTimeout(requestTimer);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -82,22 +97,60 @@ export default function Dashboard() {
     setDashboard(null);
     setDashboardError(null);
     setDashboardLoading(true);
-    getDashboard(location.latitude, location.longitude, controller.signal)
-      .then((response) => {
-        if (controller.signal.aborted) return;
-        setDashboard(response);
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted && !isAbortError(error)) {
-          setDashboard(null);
-          setDashboardError(errorMessage(error));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDashboardLoading(false);
-      });
-    return () => controller.abort();
+    const requestTimer = window.setTimeout(() => {
+      getDashboard(location.latitude, location.longitude, controller.signal)
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          setDashboard(response);
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted && !isAbortError(error)) {
+            setDashboard(null);
+            setDashboardError(errorMessage(error));
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setDashboardLoading(false);
+        });
+    }, 0);
+    return () => {
+      window.clearTimeout(requestTimer);
+      controller.abort();
+    };
   }, [location.latitude, location.longitude, retryCount]);
+
+  useEffect(() => {
+    if (!refreshCooldownUntil) return;
+    const updateRemaining = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((refreshCooldownUntil - Date.now()) / 1000),
+      );
+      setRefreshRemainingSeconds(remaining);
+      if (remaining === 0) setRefreshCooldownUntil(0);
+    };
+    updateRemaining();
+    const interval = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(interval);
+  }, [refreshCooldownUntil]);
+
+  const refreshData = useCallback(() => {
+    const now = Date.now();
+    if (
+      demoMode ||
+      dashboardLoading ||
+      now < refreshCooldownUntilRef.current
+    ) {
+      return;
+    }
+    const cooldownUntil = now + MANUAL_REFRESH_COOLDOWN_MS;
+    refreshCooldownUntilRef.current = cooldownUntil;
+    setRefreshCooldownUntil(cooldownUntil);
+    setRefreshRemainingSeconds(
+      Math.ceil(MANUAL_REFRESH_COOLDOWN_MS / 1000),
+    );
+    setRetryCount((count) => count + 1);
+  }, [dashboardLoading, demoMode]);
 
   const selectLocation = useCallback((nextLocation: Location) => {
     setLocation(nextLocation);
@@ -238,15 +291,21 @@ export default function Dashboard() {
               <button
                 className="button button-secondary refresh-button"
                 type="button"
-                onClick={() => setRetryCount((count) => count + 1)}
-                disabled={dataLoading || demoMode}
+                onClick={refreshData}
+                disabled={
+                  dataLoading || demoMode || refreshRemainingSeconds > 0
+                }
               >
                 <RefreshCw
                   size={15}
                   className={dataLoading ? "loading-icon" : ""}
                   aria-hidden="true"
                 />
-                <span>Refresh data</span>
+                <span>
+                  {refreshRemainingSeconds > 0
+                    ? `Refresh in ${refreshRemainingSeconds}s`
+                    : "Refresh data"}
+                </span>
               </button>
             </div>
           </section>
@@ -287,9 +346,12 @@ export default function Dashboard() {
               <button
                 className="text-button banner-retry"
                 type="button"
-                onClick={() => setRetryCount((count) => count + 1)}
+                onClick={refreshData}
+                disabled={refreshRemainingSeconds > 0 || dataLoading}
               >
-                Retry
+                {refreshRemainingSeconds > 0
+                  ? `Retry in ${refreshRemainingSeconds}s`
+                  : "Retry"}
               </button>
             </div>
           )}
@@ -451,7 +513,13 @@ export default function Dashboard() {
                   ? "The demo does not run or modify the live ML model result."
                   : "No rainfall estimate was returned."
               }
-              onRetry={() => setRetryCount((count) => count + 1)}
+              retryDisabled={refreshRemainingSeconds > 0 || dataLoading}
+              retryLabel={
+                refreshRemainingSeconds > 0
+                  ? `Retry in ${refreshRemainingSeconds}s`
+                  : "Retry request"
+              }
+              onRetry={refreshData}
             />
             <PreparednessCard />
           </section>

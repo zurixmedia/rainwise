@@ -50,6 +50,15 @@ class _CacheEntry:
     expires_at: float
 
 
+class ProviderRequestGate:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.cooldown_until = 0.0
+
+
+_PROCESS_PROVIDER_GATE = ProviderRequestGate()
+
+
 class WeatherProvider:
     def __init__(
         self,
@@ -57,17 +66,21 @@ class WeatherProvider:
         max_retries: int = 2,
         base_backoff_seconds: float = 0.5,
         max_retry_after_seconds: float = 10,
+        cooldown_seconds: float = 5,
         timeout_seconds: float = 20,
         sleep=time.sleep,
         monotonic=time.monotonic,
+        request_gate: ProviderRequestGate | None = None,
     ):
         self.cache_ttl_seconds = cache_ttl_seconds
         self.max_retries = max_retries
         self.base_backoff_seconds = base_backoff_seconds
         self.max_retry_after_seconds = max_retry_after_seconds
+        self.cooldown_seconds = cooldown_seconds
         self.timeout_seconds = timeout_seconds
         self._sleep = sleep
         self._monotonic = monotonic
+        self._request_gate = request_gate or _PROCESS_PROVIDER_GATE
         self._cache: dict[tuple[Any, ...], _CacheEntry] = {}
         self._inflight: dict[tuple[Any, ...], Future[WeatherData]] = {}
         self._lock = threading.Lock()
@@ -132,6 +145,20 @@ class WeatherProvider:
             self._inflight.clear()
 
     def _fetch(self, params: dict[str, Any]) -> dict[str, Any]:
+        with self._request_gate.lock:
+            cooldown_remaining = (
+                self._request_gate.cooldown_until - self._monotonic()
+            )
+            if cooldown_remaining > 0:
+                raise WeatherProviderError(
+                    "Weather provider cooldown active after HTTP 429 "
+                    f"({math.ceil(cooldown_remaining)} seconds remaining).",
+                    status_code=429,
+                )
+            self._request_gate.cooldown_until = 0.0
+            return self._fetch_serialized(params)
+
+    def _fetch_serialized(self, params: dict[str, Any]) -> dict[str, Any]:
         for attempt in range(self.max_retries + 1):
             try:
                 response = requests.get(
@@ -149,18 +176,41 @@ class WeatherProvider:
 
             if response.status_code == 429:
                 retry_after = self._retry_after_seconds(response)
+                cooldown_delay = max(
+                    self.cooldown_seconds,
+                    retry_after if retry_after is not None else 0.0,
+                )
+                self._request_gate.cooldown_until = max(
+                    self._request_gate.cooldown_until,
+                    self._monotonic() + cooldown_delay,
+                )
                 if (
                     attempt < self.max_retries
                     and retry_after is not None
                     and retry_after <= self.max_retry_after_seconds
                 ):
-                    self._sleep(retry_after)
+                    self._sleep(max(retry_after, self.cooldown_seconds))
+                    if (
+                        self._monotonic()
+                        >= self._request_gate.cooldown_until
+                    ):
+                        self._request_gate.cooldown_until = 0.0
                     continue
                 if (
                     attempt < self.max_retries
                     and retry_after is None
                 ):
-                    self._sleep(self.base_backoff_seconds * (2**attempt))
+                    self._sleep(
+                        max(
+                            self.base_backoff_seconds * (2**attempt),
+                            self.cooldown_seconds,
+                        )
+                    )
+                    if (
+                        self._monotonic()
+                        >= self._request_gate.cooldown_until
+                    ):
+                        self._request_gate.cooldown_until = 0.0
                     continue
                 raise WeatherProviderError(
                     "Weather provider rate limit reached (HTTP 429).",

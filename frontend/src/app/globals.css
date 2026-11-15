@@ -939,6 +939,12 @@ a {
   text-underline-offset: 3px;
 }
 
+.text-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  text-decoration: none;
+}
+
 .inline-error .text-button {
   margin-top: 9px;
 }

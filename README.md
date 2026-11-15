@@ -18,12 +18,23 @@ partial data where possible.
 
 Open-Meteo responses are cached in-process for 10 minutes and shared by the
 weather, prediction, and dashboard routes. Identical concurrent requests are
-coalesced. Provider retries are bounded; a numeric or HTTP-date `Retry-After`
-is observed, and a delay above 10 seconds is not retried early. Expired cache
-data may be returned with `freshness.status: "stale"` and its original fetch
-timestamp. Alerts are suppressed when the forecast is stale. The cache is
-process-local, so a multi-worker or multi-instance deployment needs a shared
-cache service to share entries across workers.
+coalesced. All live forecast requests also use one process-wide outbound lock,
+so different locations cannot call Open-Meteo concurrently from the same
+backend process. Provider retries are bounded; a numeric or HTTP-date
+`Retry-After` is observed, and an excessive delay is not retried early. HTTP 429
+starts a five-second minimum cooldown, extended to the provider's
+`Retry-After` when it is longer. Calls during cooldown fail fast and may use a
+stale cache entry. Expired cache data may be returned with
+`freshness.status: "stale"` and its original fetch timestamp. Alerts are
+suppressed when the forecast is stale.
+
+The cache, in-flight coalescing, lock, and cooldown are process-local. They do
+not coordinate multiple Render workers or instances; production scale-out
+would require a shared cache and distributed lock/queue. The offline
+`backend/fetch_weather.py` historical-data downloader makes a separate request
+to Open-Meteo's historical API and is not part of the live API path or its
+lock. Do not run that downloader on the same host concurrently with the live
+service.
 
 Rainfall alert thresholds are explicitly provisional and may be configured
 with `RAINWISE_RAINFALL_WATCH_6H_MM`,
@@ -67,4 +78,6 @@ npm run dev
 The dashboard includes a clearly isolated simulated demo scenario. Demo data is
 not sent as browser notifications, and background push delivery is not
 implemented. Browser notification permission is requested only after an
-explicit user action.
+explicit user action. Manual live refreshes are throttled to one per 10 seconds;
+location changes request one combined dashboard response and there is no
+automatic weather polling.

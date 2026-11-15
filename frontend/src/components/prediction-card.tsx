@@ -7,6 +7,8 @@ interface PredictionCardProps {
   loading: boolean;
   error: string | null;
   emptyMessage?: string;
+  retryDisabled?: boolean;
+  retryLabel?: string;
   onRetry: () => void;
 }
 
@@ -15,6 +17,8 @@ export default function PredictionCard({
   loading,
   error,
   emptyMessage = "No rainfall estimate was returned.",
+  retryDisabled = false,
+  retryLabel = "Retry request",
   onRetry,
 }: PredictionCardProps) {
   return (
@@ -44,9 +48,14 @@ export default function PredictionCard({
           <div>
             <strong>Estimate unavailable</strong>
             <p>{error}</p>
-            <button className="text-button" type="button" onClick={onRetry}>
+            <button
+              className="text-button"
+              type="button"
+              onClick={onRetry}
+              disabled={retryDisabled}
+            >
               <RefreshCw size={13} aria-hidden="true" />
-              Retry request
+              {retryLabel}
             </button>
           </div>
         </div>
