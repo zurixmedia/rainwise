@@ -62,8 +62,18 @@ def _get_weather_data(latitude: float, longitude: float) -> WeatherData:
     except WeatherProviderError as error:
         raise HTTPException(
             status_code=502,
-            detail=f"Weather provider unavailable: {error}",
+            detail=_provider_error_message(error),
         ) from error
+
+
+def _provider_error_message(error: WeatherProviderError) -> str:
+    detail = f"Weather provider unavailable: {error}"
+    if (
+        error.status_code is not None
+        and f"HTTP {error.status_code}" not in detail
+    ):
+        detail += f" (HTTP {error.status_code})"
+    return detail
 
 
 def _current_weather(
@@ -260,9 +270,7 @@ def dashboard(
     try:
         result = weather_provider.get(latitude, longitude)
     except WeatherProviderError as error:
-        detail = f"Weather provider unavailable: {error}"
-        if error.status_code is not None:
-            detail += f" (HTTP {error.status_code})"
+        detail = _provider_error_message(error)
         return {
             "location": {"latitude": latitude, "longitude": longitude},
             "current_weather": None,

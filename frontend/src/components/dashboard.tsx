@@ -267,11 +267,21 @@ export default function Dashboard() {
               <div className="service-error-copy">
                 <strong>Some live data is unavailable.</strong>
                 {dashboardError && <span>{dashboardError}</span>}
-                {dashboard?.errors.weather && (
+                {dashboard?.errors.weather &&
+                dashboard.errors.weather === dashboard.errors.prediction ? (
+                  <span>
+                    Weather data and rainfall estimate:{" "}
+                    {dashboard.errors.weather}
+                  </span>
+                ) : (
+                  <>
+                    {dashboard?.errors.weather && (
                   <span>Current conditions: {dashboard.errors.weather}</span>
-                )}
-                {dashboard?.errors.prediction && (
+                    )}
+                    {dashboard?.errors.prediction && (
                   <span>Rainfall estimate: {dashboard.errors.prediction}</span>
+                    )}
+                  </>
                 )}
               </div>
               <button

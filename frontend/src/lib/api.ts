@@ -135,6 +135,20 @@ function requireNumber(value: unknown, field: string): number {
   return value;
 }
 
+function requireErrorMessage(value: unknown, field: string): string {
+  const message = requireString(value, field);
+  const trailingStatus = message.match(/\s+\(HTTP (\d{3})\)$/);
+  if (
+    trailingStatus &&
+    message
+      .slice(0, -trailingStatus[0].length)
+      .includes(`HTTP ${trailingStatus[1]}`)
+  ) {
+    return message.slice(0, -trailingStatus[0].length);
+  }
+  return message;
+}
+
 function nullableNumber(value: unknown, field: string): number | null {
   return value === null ? null : requireNumber(value, field);
 }
@@ -447,10 +461,10 @@ function parseDashboard(value: unknown): DashboardResponse {
       : requireString(value.freshness.fetched_at, "data fetched time");
   const errors: DashboardResponse["errors"] = {};
   if (value.errors.weather !== undefined) {
-    errors.weather = requireString(value.errors.weather, "weather error");
+    errors.weather = requireErrorMessage(value.errors.weather, "weather error");
   }
   if (value.errors.prediction !== undefined) {
-    errors.prediction = requireString(
+    errors.prediction = requireErrorMessage(
       value.errors.prediction,
       "prediction error",
     );
