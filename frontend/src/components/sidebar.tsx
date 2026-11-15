@@ -3,6 +3,7 @@ import {
   Compass,
   LayoutDashboard,
   MapPinned,
+  Bell,
   ShieldCheck,
 } from "lucide-react";
 
@@ -32,6 +33,10 @@ export default function Sidebar() {
         <a className="side-nav-link" href="#preparedness">
           <ShieldCheck size={18} aria-hidden="true" />
           <span>Preparedness</span>
+        </a>
+        <a className="side-nav-link" href="#notifications">
+          <Bell size={18} aria-hidden="true" />
+          <span>Notifications</span>
         </a>
       </nav>
 

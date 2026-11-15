@@ -25,9 +25,13 @@ export function ReadinessSummary({
   demoMode,
 }: ReadinessSummaryProps) {
   const stale = !demoMode && data?.freshness.status === "stale";
+  const unavailable =
+    !loading && !demoMode && (!data || data.freshness.status === "unavailable");
   const leadAlert = alerts[0];
   const summary = stale
     ? "Cached weather is shown as stale. New rainfall alerts are suppressed until fresh forecast data is available."
+    : unavailable
+      ? "Weather and forecast data are unavailable. No current alert assessment can be made."
     : leadAlert
       ? "A provisional rainfall advisory is based on the hourly forecast. Follow local official guidance."
       : "No provisional rainfall alert is active from the available hourly forecast. Continue to follow official guidance.";
@@ -46,7 +50,15 @@ export function ReadinessSummary({
           <div>
             <p className="eyebrow">PREPAREDNESS STATUS</p>
             <h2 id="readiness-heading">
-              {loading ? "Updating conditions" : leadAlert ? "Stay weather-aware" : "No active rainfall alert"}
+              {loading
+                ? "Updating conditions"
+                : unavailable
+                  ? "Data unavailable"
+                  : stale
+                    ? "Fresh data needed"
+                    : leadAlert
+                      ? "Stay weather-aware"
+                      : "No active rainfall alert"}
             </h2>
           </div>
         </div>

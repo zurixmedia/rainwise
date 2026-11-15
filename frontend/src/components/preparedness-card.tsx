@@ -4,7 +4,6 @@ export default function PreparednessCard() {
   return (
     <section
       className="preparedness-card"
-      id="preparedness"
       aria-labelledby="preparedness-heading"
     >
       <div className="preparedness-heading">

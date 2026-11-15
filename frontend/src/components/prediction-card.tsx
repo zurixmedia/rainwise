@@ -6,6 +6,7 @@ interface PredictionCardProps {
   prediction: PredictionResponse | null;
   loading: boolean;
   error: string | null;
+  emptyMessage?: string;
   onRetry: () => void;
 }
 
@@ -13,6 +14,7 @@ export default function PredictionCard({
   prediction,
   loading,
   error,
+  emptyMessage = "No rainfall estimate was returned.",
   onRetry,
 }: PredictionCardProps) {
   return (
@@ -68,7 +70,7 @@ export default function PredictionCard({
       ) : (
         <div className="inline-error">
           <AlertTriangle size={17} aria-hidden="true" />
-          <p>No rainfall estimate was returned.</p>
+          <p>{emptyMessage}</p>
         </div>
       )}
 
