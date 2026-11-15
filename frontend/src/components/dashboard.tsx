@@ -121,33 +121,51 @@ export default function Dashboard() {
       predictionLoading: true,
     });
 
-    Promise.allSettled([
-      getWeather(location.latitude, location.longitude, controller.signal),
-      getPrediction(location.latitude, location.longitude, controller.signal),
-    ]).then(([weatherResult, predictionResult]) => {
-      if (controller.signal.aborted) return;
+    getWeather(location.latitude, location.longitude, controller.signal).then(
+      (weather) => {
+        if (controller.signal.aborted) return;
+        setConditions((current) => ({
+          ...current,
+          weather,
+          weatherError: null,
+          weatherLoading: false,
+        }));
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted || isAbortError(error)) return;
+        setConditions((current) => ({
+          ...current,
+          weather: null,
+          weatherError: errorMessage(error),
+          weatherLoading: false,
+        }));
+      },
+    );
 
-      setConditions({
-        weather:
-          weatherResult.status === "fulfilled" ? weatherResult.value : null,
-        prediction:
-          predictionResult.status === "fulfilled"
-            ? predictionResult.value
-            : null,
-        weatherError:
-          weatherResult.status === "rejected" &&
-          !isAbortError(weatherResult.reason)
-            ? errorMessage(weatherResult.reason)
-            : null,
-        predictionError:
-          predictionResult.status === "rejected" &&
-          !isAbortError(predictionResult.reason)
-            ? errorMessage(predictionResult.reason)
-            : null,
-        weatherLoading: false,
-        predictionLoading: false,
-      });
-    });
+    getPrediction(
+      location.latitude,
+      location.longitude,
+      controller.signal,
+    ).then(
+      (prediction) => {
+        if (controller.signal.aborted) return;
+        setConditions((current) => ({
+          ...current,
+          prediction,
+          predictionError: null,
+          predictionLoading: false,
+        }));
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted || isAbortError(error)) return;
+        setConditions((current) => ({
+          ...current,
+          prediction: null,
+          predictionError: errorMessage(error),
+          predictionLoading: false,
+        }));
+      },
+    );
 
     return () => controller.abort();
   }, [location.latitude, location.longitude, retryCount]);
