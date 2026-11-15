@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from app import main
 from app.services.weather import WeatherData, WeatherProviderError
+from fastapi import HTTPException
 
 
 class FakeModel:
@@ -94,6 +95,29 @@ class DashboardEndpointTests(unittest.TestCase):
         self.assertIsNone(result["current_weather"])
         self.assertIsNone(result["rainfall_estimate"])
         self.assertIn("429", result["errors"]["weather"])
+
+    def test_prediction_failure_does_not_hide_current_weather(self):
+        with (
+            patch.object(main, "_current_hour", return_value=self.now.replace(tzinfo=None)),
+            patch.object(main.weather_provider, "get", return_value=self.weather_data),
+            patch.object(
+                main,
+                "_build_prediction",
+                side_effect=HTTPException(
+                    status_code=422,
+                    detail="Model estimate unavailable.",
+                ),
+            ),
+        ):
+            result = main.dashboard(6.335, 5.6037)
+
+        self.assertEqual(result["current_weather"]["temperature_c"], 30.0)
+        self.assertIsNone(result["rainfall_estimate"])
+        self.assertEqual(
+            result["errors"]["prediction"],
+            "Model estimate unavailable.",
+        )
+        self.assertNotIn("weather", result["errors"])
 
 
 if __name__ == "__main__":

@@ -28,6 +28,8 @@ def get_exposure_context(latitude: float, longitude: float) -> dict[str, object]
             "or coordinate-level flood classification has been imported."
         ),
         "historical_context": (
-            "Historical July–September 2026 assessments are not current warnings."
+            "The 2026 July–September urban/pluvial assessment includes Oredo and "
+            "Ikpoba-Okha LGAs. This is historical context, not a current warning; "
+            "no location-specific risk class has been imported."
         ),
     }
