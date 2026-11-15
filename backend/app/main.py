@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import os
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import joblib
@@ -174,8 +175,10 @@ def _hourly_forecast(data: dict) -> list[dict]:
         "wind_speed_kmh": "wind_speed_10m",
         "cloud_cover_percent": "cloud_cover",
     }
-    result: list[dict] = []
+    result: list[dict[str, Any]] = []
     for index, value in enumerate(times):
+        if not isinstance(value, str):
+            continue
         try:
             forecast_time = datetime.fromisoformat(value)
         except (TypeError, ValueError):
@@ -186,7 +189,9 @@ def _hourly_forecast(data: dict) -> list[dict]:
             )
         if forecast_time < current_hour or forecast_time >= forecast_end:
             continue
-        row = {"time": forecast_time.isoformat(timespec="minutes")}
+        row: dict[str, Any] = {
+            "time": forecast_time.isoformat(timespec="minutes")
+        }
         for output_name, provider_name in fields.items():
             values = hourly.get(provider_name)
             row[output_name] = (

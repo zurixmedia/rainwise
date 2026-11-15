@@ -28,13 +28,15 @@ export function ReadinessSummary({
   const unavailable =
     !loading && !demoMode && (!data || data.freshness.status === "unavailable");
   const leadAlert = alerts[0];
-  const summary = stale
-    ? "Cached weather is shown as stale. New rainfall alerts are suppressed until fresh forecast data is available."
-    : unavailable
-      ? "Weather and forecast data are unavailable. No current alert assessment can be made."
-    : leadAlert
-      ? "A provisional rainfall advisory is based on the hourly forecast. Follow local official guidance."
-      : "No provisional rainfall alert is active from the available hourly forecast. Continue to follow official guidance.";
+  const summary = loading
+    ? "Waiting for the selected area's current conditions and hourly forecast."
+    : stale
+      ? "Cached weather is shown as stale. New rainfall alerts are suppressed until fresh forecast data is available."
+      : unavailable
+        ? "Weather and forecast data are unavailable. No current alert assessment can be made."
+        : leadAlert
+          ? "A provisional rainfall advisory is based on the hourly forecast. Follow local official guidance."
+          : "No provisional rainfall alert is active from the available hourly forecast. Continue to follow official guidance.";
 
   return (
     <section className="readiness-summary" aria-labelledby="readiness-heading">

@@ -1,3 +1,70 @@
 ﻿# Rainwise
 
-This project contains the starter backend/frontend structure for the Rainwise app.
+Rainwise is a weather and community-preparedness dashboard for Benin City, Edo
+State. Forecast-based advisories are provisional and are not official flood
+warnings or calibrated flood predictions.
+
+## Backend
+
+The FastAPI backend is in `backend`. Install `backend/requirements.txt`, then
+start it from that folder with `uvicorn app.main:app --reload`.
+
+The API keeps the existing `/api/weather` and `/api/predictions` endpoints and
+adds `/api/dashboard?latitude=6.335&longitude=5.6037`. The dashboard combines
+current provider weather, the next 24 hours of forecast measurements, the
+experimental ML rainfall total, freshness metadata, exposure context, and
+forecast-based advisories. A failure in the provider or model is returned as
+partial data where possible.
+
+Open-Meteo responses are cached in-process for 10 minutes and shared by the
+weather, prediction, and dashboard routes. Identical concurrent requests are
+coalesced. Provider retries are bounded; a numeric or HTTP-date `Retry-After`
+is observed, and a delay above 10 seconds is not retried early. Expired cache
+data may be returned with `freshness.status: "stale"` and its original fetch
+timestamp. Alerts are suppressed when the forecast is stale. The cache is
+process-local, so a multi-worker or multi-instance deployment needs a shared
+cache service to share entries across workers.
+
+Rainfall alert thresholds are explicitly provisional and may be configured
+with `RAINWISE_RAINFALL_WATCH_6H_MM`,
+`RAINWISE_HEAVY_RAINFALL_6H_MM`,
+`RAINWISE_WATCH_PROBABILITY_PERCENT`,
+`RAINWISE_WATCH_PROBABILITY_RAINFALL_6H_MM`,
+`RAINWISE_HEAVY_PROBABILITY_PERCENT`, and
+`RAINWISE_HEAVY_PROBABILITY_RAINFALL_6H_MM`. Defaults are 10 mm and 25 mm in
+six hours, with probability/rainfall combinations also considered. These are
+Rainwise demonstration thresholds, not NIHSA thresholds.
+
+NIHSA's accessible [Flood & drought information](https://www.nihsa.gov.ng/flood-drought)
+page describes current seasonal outlook coverage at state level. The supplied
+2026 annual community-map URL was unavailable during implementation, so no
+LGA-, neighborhood-, or coordinate-level risk classification is imported.
+Historical July–September 2026 context is not a current warning.
+
+For browser access, the backend allows `http://localhost:3000` and
+`http://localhost:3001`. Add any deployed frontend origin explicitly as a
+comma-separated `RAINWISE_ALLOWED_ORIGINS` value in the backend deployment
+environment; wildcard origins are ignored.
+
+Run backend tests from `backend`:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Frontend
+
+The responsive Next.js application is in `frontend`. Its backend base URL is
+configured by `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local`.
+
+```powershell
+cd frontend
+npm run typecheck
+npm run build
+npm run dev
+```
+
+The dashboard includes a clearly isolated simulated demo scenario. Demo data is
+not sent as browser notifications, and background push delivery is not
+implemented. Browser notification permission is requested only after an
+explicit user action.

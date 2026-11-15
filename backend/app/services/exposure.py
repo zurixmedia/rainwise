@@ -20,7 +20,7 @@ def get_exposure_context(latitude: float, longitude: float) -> dict[str, object]
             "no verified classification is available for this coordinate."
         ),
         "assessment_period": "Current seasonal outlook; coordinate-level period unavailable.",
-        "source": "National Hydrological Services Agency (NIHSA)",
+        "source": "Nigeria Hydrological Services Agency (NIHSA)",
         "source_url": NIHSA_FLOOD_PAGE,
         "annual_outlook_url": NIHSA_ANNUAL_OUTLOOK,
         "message": (

@@ -103,6 +103,11 @@ def generate_rainfall_alerts(
         segment = rows[index : index + 6]
         if len(segment) != 6:
             continue
+        if any(
+            segment[offset + 1][0] - segment[offset][0] != timedelta(hours=1)
+            for offset in range(5)
+        ):
+            continue
         rainfall_total = sum(row[1] for row in segment)
         known_probabilities = [row[2] for row in segment if row[2] is not None]
         probability_max = max(known_probabilities) if known_probabilities else None
